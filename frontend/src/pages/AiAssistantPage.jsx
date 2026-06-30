@@ -1,0 +1,294 @@
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import EmailIcon from '@mui/icons-material/Email';
+import FindInPageIcon from '@mui/icons-material/FindInPage';
+import RateReviewIcon from '@mui/icons-material/RateReview';
+import SearchIcon from '@mui/icons-material/Search';
+import SendIcon from '@mui/icons-material/Send';
+import SmartToyIcon from '@mui/icons-material/SmartToy';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  LinearProgress,
+  MenuItem,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useEffect, useState } from 'react';
+import { api, apiError } from '../api/client.js';
+
+export default function AiAssistantPage() {
+  const [tab, setTab] = useState('chat');
+  const [employees, setEmployees] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api
+      .get('/employees', { params: { size: 100, sort: 'firstName,asc' } })
+      .then(({ data }) => setEmployees(data.content || []))
+      .catch((err) => setError(apiError(err)));
+  }, []);
+
+  return (
+    <Box className="page-grid">
+      <Box>
+        <Typography variant="h4">AI Assistant</Typography>
+        <Typography color="text.secondary">Ask questions, find skill matches, write reviews, and draft HR emails.</Typography>
+      </Box>
+
+      {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
+      {loading && <LinearProgress />}
+
+      <Card sx={{ borderRadius: 1 }}>
+        <CardContent>
+          <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="scrollable" allowScrollButtonsMobile>
+            <Tab value="chat" icon={<SmartToyIcon />} iconPosition="start" label="Chat" />
+            <Tab value="search" icon={<FindInPageIcon />} iconPosition="start" label="Skill Search" />
+            <Tab value="review" icon={<RateReviewIcon />} iconPosition="start" label="Review" />
+            <Tab value="email" icon={<EmailIcon />} iconPosition="start" label="Email" />
+          </Tabs>
+          <Divider sx={{ my: 2 }} />
+          {tab === 'chat' && <ChatPanel setError={setError} setLoading={setLoading} />}
+          {tab === 'search' && <SearchPanel setError={setError} setLoading={setLoading} />}
+          {tab === 'review' && <ReviewPanel employees={employees} setError={setError} setLoading={setLoading} />}
+          {tab === 'email' && <EmailPanel setError={setError} setLoading={setLoading} />}
+        </CardContent>
+      </Card>
+    </Box>
+  );
+}
+
+function ChatPanel({ setError, setLoading }) {
+  const [question, setQuestion] = useState('Who is best for a Spring Boot and MySQL backend task?');
+  const [answer, setAnswer] = useState('');
+  const [matches, setMatches] = useState([]);
+
+  async function ask(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/ai/chat', { question });
+      setAnswer(data.answer);
+      setMatches(data.retrievedEmployees || []);
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={ask} className="page-grid">
+      <TextField label="Question" value={question} onChange={(event) => setQuestion(event.target.value)} multiline minRows={3} required />
+      <Button type="submit" variant="contained" startIcon={<SendIcon />} sx={{ justifySelf: 'start' }}>
+        Ask
+      </Button>
+      {answer && (
+        <ResultBlock icon={<AutoAwesomeIcon />} title="Answer">
+          <Typography sx={{ whiteSpace: 'pre-line' }}>{answer}</Typography>
+        </ResultBlock>
+      )}
+      <MatchList matches={matches} />
+    </Box>
+  );
+}
+
+function SearchPanel({ setError, setLoading }) {
+  const [query, setQuery] = useState('React developer with Material UI and API integration');
+  const [response, setResponse] = useState(null);
+
+  async function search(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/ai/semantic-search', { query, limit: 8 });
+      setResponse(data);
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={search} className="page-grid">
+      <TextField
+        label="Search Query"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        InputProps={{
+          startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+        }}
+        required
+      />
+      <Button type="submit" variant="contained" startIcon={<SearchIcon />} sx={{ justifySelf: 'start' }}>
+        Search
+      </Button>
+      {response && (
+        <Typography variant="body2" color="text.secondary">
+          Embeddings used: {response.embeddingsUsed ? 'Yes' : 'Fallback lexical scoring'}
+        </Typography>
+      )}
+      <MatchList matches={response?.matches || []} />
+    </Box>
+  );
+}
+
+function ReviewPanel({ employees, setError, setLoading }) {
+  const [form, setForm] = useState({
+    employeeId: '',
+    reviewPeriod: 'Q2 2026',
+    achievements: 'Delivered stable employee CRUD APIs, improved dashboard usability, and mentored juniors.',
+    improvementAreas: 'Can improve documentation speed and cross-team status updates.',
+    goals: 'Own a production release and lead one AI-backed workflow.',
+  });
+  const [review, setReview] = useState('');
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function generate(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/ai/performance-review', { ...form, employeeId: Number(form.employeeId) });
+      setReview(data.review);
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={generate} className="page-grid">
+      <Box className="form-grid">
+        <TextField select label="Employee" value={form.employeeId} onChange={(event) => update('employeeId', event.target.value)} required>
+          {employees.map((employee) => (
+            <MenuItem key={employee.id} value={employee.id}>
+              {employee.fullName} - {employee.jobTitle}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField label="Review Period" value={form.reviewPeriod} onChange={(event) => update('reviewPeriod', event.target.value)} />
+        <TextField className="full-width" label="Achievements" value={form.achievements} onChange={(event) => update('achievements', event.target.value)} multiline minRows={3} required />
+        <TextField className="full-width" label="Improvement Areas" value={form.improvementAreas} onChange={(event) => update('improvementAreas', event.target.value)} multiline minRows={2} />
+        <TextField className="full-width" label="Goals" value={form.goals} onChange={(event) => update('goals', event.target.value)} multiline minRows={2} />
+      </Box>
+      <Button type="submit" variant="contained" startIcon={<RateReviewIcon />} sx={{ justifySelf: 'start' }}>
+        Generate
+      </Button>
+      {review && (
+        <ResultBlock icon={<RateReviewIcon />} title="Generated Review">
+          <Typography sx={{ whiteSpace: 'pre-line' }}>{review}</Typography>
+        </ResultBlock>
+      )}
+    </Box>
+  );
+}
+
+function EmailPanel({ setError, setLoading }) {
+  const [form, setForm] = useState({
+    purpose: 'Interview invitation',
+    recipientName: 'Candidate',
+    tone: 'warm and professional',
+    context: 'Invite the candidate for a Java Spring Boot developer interview next week. Mention that the role involves REST APIs, MySQL, JWT, and AI integrations.',
+  });
+  const [email, setEmail] = useState(null);
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function generate(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/ai/email', form);
+      setEmail(data);
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={generate} className="page-grid">
+      <Box className="form-grid">
+        <TextField label="Purpose" value={form.purpose} onChange={(event) => update('purpose', event.target.value)} required />
+        <TextField label="Recipient" value={form.recipientName} onChange={(event) => update('recipientName', event.target.value)} />
+        <TextField label="Tone" value={form.tone} onChange={(event) => update('tone', event.target.value)} className="full-width" />
+        <TextField className="full-width" label="Context" value={form.context} onChange={(event) => update('context', event.target.value)} multiline minRows={4} required />
+      </Box>
+      <Button type="submit" variant="contained" startIcon={<EmailIcon />} sx={{ justifySelf: 'start' }}>
+        Draft
+      </Button>
+      {email && (
+        <ResultBlock icon={<EmailIcon />} title={email.subject}>
+          <Typography sx={{ whiteSpace: 'pre-line' }}>{email.body}</Typography>
+        </ResultBlock>
+      )}
+    </Box>
+  );
+}
+
+function MatchList({ matches }) {
+  if (!matches?.length) {
+    return null;
+  }
+  return (
+    <Stack spacing={1.5}>
+      {matches.map((match) => (
+        <Card key={match.employee.id} sx={{ borderRadius: 1, bgcolor: '#fbfcfe' }}>
+          <CardContent>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="space-between">
+              <Box>
+                <Typography fontWeight={800}>{match.employee.fullName}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {match.employee.jobTitle} • {match.employee.department}
+                </Typography>
+              </Box>
+              <Chip label={`Score ${match.score}`} color="primary" variant="outlined" />
+            </Stack>
+            <Typography variant="body2" sx={{ mt: 1 }}>
+              {match.reason}
+            </Typography>
+            <Stack direction="row" gap={0.75} flexWrap="wrap" sx={{ mt: 1 }}>
+              {(match.employee.skills || []).map((skill) => (
+                <Chip key={skill} size="small" label={skill} />
+              ))}
+            </Stack>
+          </CardContent>
+        </Card>
+      ))}
+    </Stack>
+  );
+}
+
+function ResultBlock({ icon, title, children }) {
+  return (
+    <Card sx={{ borderRadius: 1, bgcolor: '#fbfcfe' }}>
+      <CardContent>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+          {icon}
+          <Typography variant="h6">{title}</Typography>
+        </Stack>
+        {children}
+      </CardContent>
+    </Card>
+  );
+}
