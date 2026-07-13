@@ -1,6 +1,9 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import DescriptionIcon from '@mui/icons-material/Description';
 import EmailIcon from '@mui/icons-material/Email';
 import FindInPageIcon from '@mui/icons-material/FindInPage';
+import HubIcon from '@mui/icons-material/Hub';
 import RateReviewIcon from '@mui/icons-material/RateReview';
 import SearchIcon from '@mui/icons-material/Search';
 import SendIcon from '@mui/icons-material/Send';
@@ -21,7 +24,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, apiError } from '../api/client.js';
 
 export default function AiAssistantPage() {
@@ -54,12 +57,16 @@ export default function AiAssistantPage() {
             <Tab value="search" icon={<FindInPageIcon />} iconPosition="start" label="Skill Search" />
             <Tab value="review" icon={<RateReviewIcon />} iconPosition="start" label="Review" />
             <Tab value="email" icon={<EmailIcon />} iconPosition="start" label="Email" />
+            <Tab value="rag" icon={<DescriptionIcon />} iconPosition="start" label="RAG" />
+            <Tab value="mcp" icon={<HubIcon />} iconPosition="start" label="MCP Tools" />
           </Tabs>
           <Divider sx={{ my: 2 }} />
           {tab === 'chat' && <ChatPanel setError={setError} setLoading={setLoading} />}
           {tab === 'search' && <SearchPanel setError={setError} setLoading={setLoading} />}
           {tab === 'review' && <ReviewPanel employees={employees} setError={setError} setLoading={setLoading} />}
           {tab === 'email' && <EmailPanel setError={setError} setLoading={setLoading} />}
+          {tab === 'rag' && <RagPanel setError={setError} setLoading={setLoading} />}
+          {tab === 'mcp' && <McpPanel setError={setError} setLoading={setLoading} />}
         </CardContent>
       </Card>
     </Box>
@@ -246,6 +253,203 @@ function EmailPanel({ setError, setLoading }) {
   );
 }
 
+function RagPanel({ setError, setLoading }) {
+  const [documents, setDocuments] = useState([]);
+  const [question, setQuestion] = useState('What does the uploaded knowledge base say about RAG or MCP?');
+  const [answer, setAnswer] = useState('');
+  const [sources, setSources] = useState([]);
+
+  const loadDocuments = useCallback(async () => {
+    try {
+      const { data } = await api.get('/rag/documents');
+      setDocuments(data || []);
+    } catch (err) {
+      setError(apiError(err));
+    }
+  }, [setError]);
+
+  useEffect(() => {
+    loadDocuments();
+  }, [loadDocuments]);
+
+  async function uploadDocument(file) {
+    if (!file) {
+      return;
+    }
+    setLoading(true);
+    setError('');
+    const body = new FormData();
+    body.append('file', file);
+    try {
+      await api.post('/rag/documents', body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      loadDocuments();
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function deleteDocument(id) {
+    try {
+      await api.delete(`/rag/documents/${id}`);
+      loadDocuments();
+    } catch (err) {
+      setError(apiError(err));
+    }
+  }
+
+  async function ask(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.post('/rag/chat', { question, limit: 5 });
+      setAnswer(data.answer);
+      setSources(data.sources || []);
+    } catch (err) {
+      setError(apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Box className="page-grid">
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
+        <Button variant="outlined" component="label" startIcon={<CloudUploadIcon />}>
+          Upload
+          <input hidden type="file" accept=".txt,.md,text/plain,text/markdown" onChange={(event) => uploadDocument(event.target.files?.[0])} />
+        </Button>
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          {documents.map((document) => (
+            <Chip
+              key={document.id}
+              icon={<DescriptionIcon />}
+              label={`${document.title} (${document.chunkCount})`}
+              onDelete={() => deleteDocument(document.id)}
+              variant="outlined"
+            />
+          ))}
+        </Stack>
+      </Stack>
+
+      <Box component="form" onSubmit={ask} className="page-grid">
+        <TextField label="Question" value={question} onChange={(event) => setQuestion(event.target.value)} multiline minRows={3} required />
+        <Button type="submit" variant="contained" startIcon={<SendIcon />} sx={{ justifySelf: 'start' }}>
+          Ask RAG
+        </Button>
+      </Box>
+
+      {answer && (
+        <ResultBlock icon={<AutoAwesomeIcon />} title="RAG Answer">
+          <Typography sx={{ whiteSpace: 'pre-line' }}>{answer}</Typography>
+        </ResultBlock>
+      )}
+
+      {sources.length > 0 && (
+        <Stack spacing={1}>
+          {sources.map((source) => (
+            <Box key={`${source.documentId}-${source.chunkIndex}`} sx={{ border: '1px solid #e2e6ef', borderRadius: 1, p: 1.5, bgcolor: '#fbfcfe' }}>
+              <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                <Typography fontWeight={800}>{source.title}</Typography>
+                <Chip size="small" label={`Score ${source.score}`} color="primary" variant="outlined" />
+              </Stack>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+                Chunk {source.chunkIndex}
+              </Typography>
+              <Typography variant="body2" sx={{ mt: 0.75 }}>
+                {source.preview}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
+      )}
+    </Box>
+  );
+}
+
+function McpPanel({ setError, setLoading }) {
+  const [tools, setTools] = useState([]);
+  const [selectedTool, setSelectedTool] = useState('');
+  const [argumentsText, setArgumentsText] = useState('{}');
+  const [result, setResult] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/mcp/tools')
+      .then(({ data }) => {
+        setTools(data || []);
+        if (data?.[0]) {
+          setSelectedTool(data[0].name);
+          setArgumentsText(defaultArguments(data[0].name));
+        }
+      })
+      .catch((err) => setError(apiError(err)));
+  }, [setError]);
+
+  function chooseTool(toolName) {
+    setSelectedTool(toolName);
+    setArgumentsText(defaultArguments(toolName));
+    setResult('');
+  }
+
+  async function callTool(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const parsedArguments = argumentsText.trim() ? JSON.parse(argumentsText) : {};
+      const { data } = await api.post(`/mcp/tools/${selectedTool}/call`, { arguments: parsedArguments });
+      setResult(JSON.stringify(data.result, null, 2));
+    } catch (err) {
+      setError(err instanceof SyntaxError ? 'Arguments must be valid JSON' : apiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={callTool} className="page-grid">
+      <Box className="form-grid">
+        <TextField select label="Tool" value={selectedTool} onChange={(event) => chooseTool(event.target.value)} required>
+          {tools.map((tool) => (
+            <MenuItem key={tool.name} value={tool.name}>
+              {tool.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField className="full-width" label="Arguments JSON" value={argumentsText} onChange={(event) => setArgumentsText(event.target.value)} multiline minRows={5} required />
+      </Box>
+      <Button type="submit" variant="contained" startIcon={<HubIcon />} sx={{ justifySelf: 'start' }}>
+        Call Tool
+      </Button>
+      {selectedTool && (
+        <Typography variant="body2" color="text.secondary">
+          {tools.find((tool) => tool.name === selectedTool)?.description}
+        </Typography>
+      )}
+      {result && (
+        <Box component="pre" sx={{ m: 0, p: 2, border: '1px solid #e2e6ef', borderRadius: 1, bgcolor: '#0f172a', color: '#e5e7eb', overflow: 'auto', fontSize: 13 }}>
+          {result}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+function defaultArguments(toolName) {
+  if (toolName === 'employee.search') {
+    return JSON.stringify({ query: 'Spring Boot developer', limit: 5 }, null, 2);
+  }
+  if (toolName === 'rag.ask') {
+    return JSON.stringify({ question: 'What does the knowledge base say about RAG?', limit: 5 }, null, 2);
+  }
+  return '{}';
+}
+
 function MatchList({ matches }) {
   if (!matches?.length) {
     return null;
@@ -259,7 +463,7 @@ function MatchList({ matches }) {
               <Box>
                 <Typography fontWeight={800}>{match.employee.fullName}</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {match.employee.jobTitle} • {match.employee.department}
+                  {match.employee.jobTitle} - {match.employee.department}
                 </Typography>
               </Box>
               <Chip label={`Score ${match.score}`} color="primary" variant="outlined" />

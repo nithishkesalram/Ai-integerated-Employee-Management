@@ -44,9 +44,14 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**",
-                                "/swagger-ui.html", "/h2-console/**", "/uploads/profile-pictures/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/employees/**", "/api/dashboard/**").hasAnyRole("ADMIN", "HR", "USER")
-                        .requestMatchers("/api/ai/**").hasAnyRole("ADMIN", "HR", "USER")
+                                "/swagger-ui.html", "/h2-console/**", "/uploads/profile-pictures/**", "/uploads/product-images/**").permitAll()
+                        .requestMatchers("/api/dashboard/**").hasAnyRole("ADMIN", "HR")
+                        .requestMatchers(HttpMethod.GET, "/api/employees/**").hasAnyRole("ADMIN", "HR")
+                        .requestMatchers("/api/ai/**").hasAnyRole("ADMIN", "HR")
+                        .requestMatchers(HttpMethod.GET, "/api/products/catalog").hasAnyRole("ADMIN", "HR", "USER")
+                        .requestMatchers("/api/products/**").hasAnyRole("ADMIN", "HR")
+                        .requestMatchers("/api/rag/**", "/api/mcp/**").hasAnyRole("ADMIN", "HR")
+                        .requestMatchers("/api/orders/**").hasAnyRole("ADMIN", "HR", "USER")
                         .anyRequest().hasAnyRole("ADMIN", "HR"))
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();

@@ -15,9 +15,9 @@ public class OpenApiConfig {
     OpenAPI employeeManagementOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("AI-Powered Employee Management API")
+                        .title("Enterprise Employee Commerce AI API")
                         .version("1.0.0")
-                        .description("Spring Boot REST API with JWT security, employee CRUD, analytics, and AI workflows."))
+                        .description("Spring Boot REST API with JWT security, role-based access, employee/product/order management, payments, Redis cache, Kafka events, RAG, and MCP-style tool endpoints."))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()

@@ -1,0 +1,8 @@
+package com.example.employeeai.mcp.dto;
+
+import java.util.Map;
+
+public record McpToolCallRequest(
+        Map<String, Object> arguments
+) {
+}

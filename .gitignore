@@ -3,6 +3,7 @@
 backend/target/
 backend/data/
 backend/uploads/
+data/
 frontend/node_modules/
 frontend/dist/
 .idea/

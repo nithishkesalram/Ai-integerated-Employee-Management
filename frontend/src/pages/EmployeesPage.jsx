@@ -31,7 +31,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, apiError } from '../api/client.js';
 
 const emptyEmployee = {
@@ -65,7 +65,7 @@ export default function EmployeesPage() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyEmployee);
 
-  async function loadEmployees(nextPage = page, nextSize = size) {
+  const loadEmployees = useCallback(async (nextPage, nextSize) => {
     setLoading(true);
     setError('');
     try {
@@ -85,12 +85,12 @@ export default function EmployeesPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [query, status]);
 
   useEffect(() => {
     loadEmployees(0, size);
     setPage(0);
-  }, [query, status]);
+  }, [loadEmployees, size]);
 
   function openCreate() {
     setEditing(null);
@@ -131,7 +131,7 @@ export default function EmployeesPage() {
         await api.post('/employees', payload);
       }
       setDialogOpen(false);
-      loadEmployees();
+      loadEmployees(page, size);
     } catch (err) {
       setError(apiError(err));
     }
@@ -143,7 +143,7 @@ export default function EmployeesPage() {
     }
     try {
       await api.delete(`/employees/${employee.id}`);
-      loadEmployees();
+      loadEmployees(page, size);
     } catch (err) {
       setError(apiError(err));
     }
@@ -159,7 +159,7 @@ export default function EmployeesPage() {
       await api.post(`/employees/${employee.id}/photo`, body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      loadEmployees();
+      loadEmployees(page, size);
     } catch (err) {
       setError(apiError(err));
     }
@@ -174,7 +174,7 @@ export default function EmployeesPage() {
         </Box>
         <Stack direction="row" spacing={1}>
           <Tooltip title="Refresh employees">
-            <IconButton onClick={() => loadEmployees()} disabled={loading}>
+            <IconButton onClick={() => loadEmployees(page, size)} disabled={loading}>
               <RefreshIcon />
             </IconButton>
           </Tooltip>

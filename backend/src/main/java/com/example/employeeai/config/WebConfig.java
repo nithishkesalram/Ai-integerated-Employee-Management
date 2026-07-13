@@ -14,11 +14,14 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final String allowedOrigins;
     private final String uploadDir;
+    private final String productUploadDir;
 
     public WebConfig(@Value("${app.cors.allowed-origins}") String allowedOrigins,
-                     @Value("${app.upload-dir}") String uploadDir) {
+                     @Value("${app.upload-dir}") String uploadDir,
+                     @Value("${app.product-upload-dir}") String productUploadDir) {
         this.allowedOrigins = allowedOrigins;
         this.uploadDir = uploadDir;
+        this.productUploadDir = productUploadDir;
     }
 
     @Override
@@ -35,5 +38,9 @@ public class WebConfig implements WebMvcConfigurer {
         String location = Path.of(uploadDir).toAbsolutePath().normalize().toUri().toString();
         registry.addResourceHandler("/uploads/profile-pictures/**")
                 .addResourceLocations(location.endsWith("/") ? location : location + "/");
+
+        String productLocation = Path.of(productUploadDir).toAbsolutePath().normalize().toUri().toString();
+        registry.addResourceHandler("/uploads/product-images/**")
+                .addResourceLocations(productLocation.endsWith("/") ? productLocation : productLocation + "/");
     }
 }

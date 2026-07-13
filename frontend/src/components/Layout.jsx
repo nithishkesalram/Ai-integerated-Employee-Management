@@ -1,8 +1,10 @@
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import GroupsIcon from '@mui/icons-material/Groups';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MenuIcon from '@mui/icons-material/Menu';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import {
   AppBar,
@@ -22,13 +24,16 @@ import {
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { canAccess, routePermissions } from '../auth/permissions.js';
 
 const drawerWidth = 248;
 
 const navItems = [
-  { label: 'Dashboard', icon: <DashboardIcon />, to: '/' },
-  { label: 'Employees', icon: <GroupsIcon />, to: '/employees' },
-  { label: 'AI Assistant', icon: <SmartToyIcon />, to: '/ai' },
+  { label: 'Dashboard', icon: <DashboardIcon />, to: routePermissions.dashboard.path, allowedRoles: routePermissions.dashboard.allowedRoles },
+  { label: 'Employees', icon: <GroupsIcon />, to: routePermissions.employees.path, allowedRoles: routePermissions.employees.allowedRoles },
+  { label: 'Products', icon: <Inventory2Icon />, to: routePermissions.products.path, allowedRoles: routePermissions.products.allowedRoles },
+  { label: 'Orders', icon: <ReceiptLongIcon />, to: routePermissions.orders.path, allowedRoles: routePermissions.orders.allowedRoles },
+  { label: 'AI Assistant', icon: <SmartToyIcon />, to: routePermissions.ai.path, allowedRoles: routePermissions.ai.allowedRoles },
 ];
 
 export default function Layout() {
@@ -58,7 +63,7 @@ export default function Layout() {
       </Toolbar>
       <Divider />
       <List sx={{ px: 1, py: 1.5 }}>
-        {navItems.map((item) => (
+        {navItems.filter((item) => canAccess(user, item.allowedRoles)).map((item) => (
           <ListItemButton
             key={item.to}
             component={NavLink}

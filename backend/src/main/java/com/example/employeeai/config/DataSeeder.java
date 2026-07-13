@@ -4,6 +4,8 @@ import com.example.employeeai.employee.Employee;
 import com.example.employeeai.employee.EmployeeRepository;
 import com.example.employeeai.employee.EmployeeStatus;
 import com.example.employeeai.employee.EmploymentType;
+import com.example.employeeai.product.Product;
+import com.example.employeeai.product.ProductRepository;
 import com.example.employeeai.security.AppUser;
 import com.example.employeeai.security.UserRepository;
 import com.example.employeeai.security.UserRole;
@@ -25,6 +27,7 @@ public class DataSeeder {
     @Bean
     ApplicationRunner seedData(UserRepository userRepository,
                                EmployeeRepository employeeRepository,
+                               ProductRepository productRepository,
                                PasswordEncoder passwordEncoder) {
         return args -> {
             if (userRepository.count() == 0) {
@@ -36,7 +39,19 @@ public class DataSeeder {
             if (employeeRepository.count() == 0) {
                 employeeRepository.saveAll(sampleEmployees());
             }
+            if (productRepository.count() == 0) {
+                productRepository.saveAll(sampleProducts());
+            }
         };
+    }
+
+    private List<Product> sampleProducts() {
+        return List.of(
+                product("HR-SUITE-STARTER", "HR Suite Starter", "Employee profile, attendance, and dashboard package for small teams.", "4999.00", 25),
+                product("AI-RAG-ADDON", "AI RAG Assistant Add-on", "Knowledge base assistant with document upload, retrieval, and cited answers.", "7999.00", 15),
+                product("MCP-TOOLS-PACK", "MCP Tools Pack", "Tool gateway for exposing employee, product, order, and RAG actions to AI clients.", "6999.00", 10),
+                product("ENTERPRISE-SUPPORT", "Enterprise Support", "Priority onboarding, monitoring, and production support for HR systems.", "12999.00", 8)
+        );
     }
 
     private List<Employee> sampleEmployees() {
@@ -103,5 +118,16 @@ public class DataSeeder {
         employee.setSummary(summary);
         employee.setSkills(new LinkedHashSet<>(List.of(skills)));
         return employee;
+    }
+
+    private Product product(String sku, String name, String description, String price, int stockQuantity) {
+        Product product = new Product();
+        product.setSku(sku);
+        product.setName(name);
+        product.setDescription(description);
+        product.setPrice(new BigDecimal(price));
+        product.setStockQuantity(stockQuantity);
+        product.setActive(true);
+        return product;
     }
 }
